@@ -356,6 +356,7 @@ local setup_treesitter = function()
 		--		"vue",
 		--		"svelte",
 		"bash",
+		"zsh",
 		"zig",
 	}
 
