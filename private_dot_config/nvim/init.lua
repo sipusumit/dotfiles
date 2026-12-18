@@ -201,10 +201,12 @@ vim.g.maplocalleader = " "
 vim.keymap.set("n", "<A-j>", ":m .+1<CR>==", { desc = "Move line down" })
 vim.keymap.set("n", "<A-k>", ":m .-2<CR>==", { desc = "Move line up" })
 
-vim.keymap.set("n", "<leader>wr", function()
+vim.keymap.set("n", "<leader>w", "<cmd>write<CR>", { desc = "Write file" })
+vim.keymap.set("n", "<leader>R", function()
 	vim.cmd("write")
 	vim.cmd("restart")
 end, { desc = "Write and restart Neovim" })
+vim.keymap.set("i", "<A-S-j>", "<Esc>yypgi", { desc = "Copy line down" })
 
 -- AUTOCMDS
 
@@ -216,6 +218,10 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		"*.lua",
 		"*.zig",
 		"*.zon",
+		"*.c",
+		"*.cpp",
+		"*.h",
+		"*.hpp",
 		--		"*.py",
 		--		"*.go",
 		--		"*.js",
@@ -229,10 +235,6 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		--		"*.sh",
 		--		"*.bash",
 		--		"*.zsh",
-		--		"*.c",
-		--		"*.cpp",
-		--		"*.h",
-		--		"*.hpp",
 	},
 	callback = function(args)
 		-- avoid formatting non-file buffers (helps prevent weird write prompts)
@@ -247,7 +249,14 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		end
 
 		local ft = vim.bo[args.buf].filetype
-		local target_lsp = (ft == "zig" or ft == "zon") and "zls" or "efm"
+
+		local target_lsp = "efm"
+		if ft == "zig" or ft == "zon" then
+			target_lsp = "zls"
+		elseif ft == "c" or ft == "cpp" or ft == "objc" or ft == "objcpp" then
+			target_lsp = "clangd"
+		end
+
 		local has_client = false
 		for _, c in ipairs(vim.lsp.get_clients({ bufnr = args.buf })) do
 			if c.name == target_lsp then
@@ -272,7 +281,8 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 vim.api.nvim_create_autocmd("TextYankPost", {
 	group = augroup,
 	callback = function()
-		vim.hl.on_yank()
+		--vim.hl.on_yank()
+		vim.hl.hl_op()
 	end,
 })
 
@@ -344,6 +354,7 @@ local setup_treesitter = function()
 		--		"rust",
 		"c",
 		"cpp",
+		"cmake",
 		--		"go",
 		--"html",
 		--"css",
@@ -486,6 +497,10 @@ local function lsp_on_attach(ev)
 		return
 	end
 
+	if client.name == "clangd" then
+		vim.keymap.set("n", "<leader>ch", "<cmd>LspClangdSwitchSourceHeader<CR>", opts)
+	end
+
 	local bufnr = ev.buf
 	local opts = { noremap = true, silent = true, buffer = bufnr }
 
@@ -622,10 +637,22 @@ vim.lsp.config("zls", {
 	},
 })
 
+vim.lsp.config("clangd", {
+	cmd = {
+		"clangd",
+		"--background-index",
+		"--clang-tidy",
+		"--header-insertion=iwyu",
+		"--completion-style=detailed",
+	},
+})
+
 vim.lsp.enable({
 	"lua_ls",
 	"efm",
 	"zls",
+	"clangd",
+	"neocmake",
 })
 
 -- =============================================
